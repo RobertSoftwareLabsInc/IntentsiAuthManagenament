@@ -111,8 +111,16 @@ export class SimpleWebAuthnEngine implements WebAuthnEngine {
       requireUserVerification: true,
     });
 
+    if (!result.verified) {
+      return {
+        verified: false,
+        newCounter: input.credential.counter,
+        userVerified: false,
+      };
+    }
+
     return {
-      verified: result.verified,
+      verified: true,
       newCounter: result.authenticationInfo.newCounter,
       userVerified: result.authenticationInfo.userVerified,
     };
