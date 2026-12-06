@@ -41,8 +41,8 @@ export interface FinishAuthenticationInput {
   response: AuthenticationResponse;
 }
 
-function assertNonEmpty(value: string, field: string): void {
-  if (!value.trim()) {
+function assertNonEmpty(value: unknown, field: string): asserts value is string {
+  if (typeof value !== "string" || !value.trim()) {
     throw new IdentitySecurityError("INVALID_INPUT", field + " is required.");
   }
 }
@@ -96,6 +96,7 @@ function toTransports(value: string[] | undefined): WebAuthnTransport[] {
 export class WebAuthnRelyingParty {
   private readonly challengeTtlMs: number;
   private readonly verifiedAuthentications = new WeakSet<object>();
+  private readonly consumedRevocationEvidence = new WeakSet<object>();
 
   constructor(
     private readonly config: RelyingPartyConfig,
@@ -116,6 +117,9 @@ export class WebAuthnRelyingParty {
 
   async startRegistration(input: StartRegistrationInput) {
     assertNonEmpty(input.subjectId, "subjectId");
+    if (Buffer.byteLength(input.subjectId, "utf8") > 64) {
+      throw new IdentitySecurityError("INVALID_INPUT", "subjectId must be an opaque identifier of at most 64 UTF-8 bytes.");
+    }
     assertNonEmpty(input.userName, "userName");
     assertNonEmpty(input.displayName, "displayName");
 
@@ -149,6 +153,9 @@ export class WebAuthnRelyingParty {
   ): Promise<{ credentialId: string }> {
     assertNonEmpty(input.subjectId, "subjectId");
     assertNonEmpty(input.ceremonyId, "ceremonyId");
+    if (!input.response || typeof input.response !== "object") {
+      throw new IdentitySecurityError("INVALID_INPUT", "A WebAuthn registration response is required.");
+    }
 
     // Consume before verification so failed attempts cannot reuse a challenge.
     const pending = await this.consumeChallenge(
@@ -248,6 +255,9 @@ export class WebAuthnRelyingParty {
     input: FinishAuthenticationInput,
   ): Promise<VerifiedAuthentication> {
     assertNonEmpty(input.ceremonyId, "ceremonyId");
+    if (!input.response || typeof input.response !== "object") {
+      throw new IdentitySecurityError("INVALID_INPUT", "A WebAuthn authentication response is required.");
+    }
     const pending = await this.consumeChallenge(input.ceremonyId, "authentication");
     const credentialId = input.response.id;
     assertNonEmpty(credentialId, "response.id");
@@ -315,12 +325,20 @@ export class WebAuthnRelyingParty {
     actor: VerifiedAuthentication,
     credentialId: string,
   ): Promise<void> {
-    if (!this.verifiedAuthentications.has(actor)) {
+    if (!this.verifiedAuthentications.has(actor) || this.consumedRevocationEvidence.has(actor)) {
       throw new IdentitySecurityError(
         "VERIFICATION_FAILED",
-        "Credential revocation requires verified authentication evidence issued by this relying party instance.",
+        "Credential revocation requires unused verified authentication evidence issued by this relying party instance.",
       );
     }
+    const evidenceAge = this.now() - Date.parse(actor.authenticatedAt);
+    if (!Number.isFinite(evidenceAge) || evidenceAge < 0 || evidenceAge > 5 * 60_000) {
+      throw new IdentitySecurityError(
+        "VERIFICATION_FAILED",
+        "Credential revocation requires authentication evidence no older than five minutes.",
+      );
+    }
+    this.consumedRevocationEvidence.add(actor);
     assertNonEmpty(actor.subjectId, "actor.subjectId");
     assertNonEmpty(credentialId, "credentialId");
     const credential = await this.identities.findCredential(credentialId);
