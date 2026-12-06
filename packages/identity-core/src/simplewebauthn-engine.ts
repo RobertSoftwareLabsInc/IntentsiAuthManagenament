@@ -20,16 +20,12 @@ import type {
  * server and has no authority to create sessions or grant application access.
  */
 export class SimpleWebAuthnEngine implements WebAuthnEngine {
-  constructor(
-    private readonly rpName: string,
-    private readonly rpID: string,
-    private readonly timeoutMs = 60_000,
-  ) {}
+  constructor(private readonly timeoutMs = 60_000) {}
 
   async generateRegistrationOptions(input: RegistrationOptionsInput) {
     return generateRegistrationOptions({
-      rpName: this.rpName,
-      rpID: this.rpID,
+      rpName: input.rpName,
+      rpID: input.rpID,
       userID: new TextEncoder().encode(input.subjectId),
       userName: input.userName,
       userDisplayName: input.displayName,
