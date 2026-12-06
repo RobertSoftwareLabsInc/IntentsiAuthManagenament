@@ -127,6 +127,8 @@ export class WebAuthnRelyingParty {
     const ceremonyId = randomUUID();
     const challenge = randomBytes(32).toString("base64url");
     const options = await this.engine.generateRegistrationOptions({
+      rpName: this.config.rpName,
+      rpID: this.config.rpID,
       subjectId: input.subjectId,
       userName: input.userName,
       displayName: input.displayName,
