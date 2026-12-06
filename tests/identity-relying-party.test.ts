@@ -306,5 +306,31 @@ describe("WebAuthnRelyingParty", () => {
 
     await h.relyingParty.revokeCredential(actor, "credential-1");
     expect(h.identities.credentials.get("credential-1")?.status).toBe("revoked");
+    await expect(h.relyingParty.revokeCredential(actor, "credential-1"))
+      .rejects.toMatchObject({ code: "VERIFICATION_FAILED" });
+  });
+
+  it("rejects stale authentication evidence for credential revocation", async () => {
+    const h = createHarness();
+    const registration = await h.relyingParty.startRegistration({
+      subjectId: "subject-1",
+      userName: "user@example.com",
+      displayName: "User",
+    });
+    await h.relyingParty.finishRegistration({
+      subjectId: "subject-1",
+      ceremonyId: registration.ceremonyId,
+      response: registrationResponse,
+    });
+    const authStart = await h.relyingParty.startAuthentication({ subjectId: "subject-1" });
+    const actor = await h.relyingParty.finishAuthentication({
+      ceremonyId: authStart.ceremonyId,
+      response: authenticationResponse,
+    });
+    h.advanceTime(5 * 60_000 + 1);
+
+    await expect(h.relyingParty.revokeCredential(actor, "credential-1"))
+      .rejects.toMatchObject({ code: "VERIFICATION_FAILED" });
+    expect(h.identities.credentials.get("credential-1")?.status).toBe("active");
   });
 });
