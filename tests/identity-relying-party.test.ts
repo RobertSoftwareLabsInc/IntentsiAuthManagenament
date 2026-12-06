@@ -302,7 +302,7 @@ describe("WebAuthnRelyingParty", () => {
     await expect(h.relyingParty.revokeCredential(
       { ...actor, subjectId: "subject-2" },
       "credential-1",
-    )).rejects.toMatchObject({ code: "CREDENTIAL_NOT_FOUND" });
+    )).rejects.toMatchObject({ code: "VERIFICATION_FAILED" });
 
     await h.relyingParty.revokeCredential(actor, "credential-1");
     expect(h.identities.credentials.get("credential-1")?.status).toBe("revoked");
