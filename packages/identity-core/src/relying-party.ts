@@ -95,6 +95,7 @@ function toTransports(value: string[] | undefined): WebAuthnTransport[] {
 
 export class WebAuthnRelyingParty {
   private readonly challengeTtlMs: number;
+  private readonly verifiedAuthentications = new WeakSet<object>();
 
   constructor(
     private readonly config: RelyingPartyConfig,
@@ -299,19 +300,27 @@ export class WebAuthnRelyingParty {
       event,
     );
 
-    return Object.freeze({
+    const evidence: VerifiedAuthentication = Object.freeze({
       kind: "prsl.verified-authentication" as const,
       subjectId: credential.subjectId,
       credentialId,
       authenticatedAt,
       userVerified: true as const,
     });
+    this.verifiedAuthentications.add(evidence);
+    return evidence;
   }
 
   async revokeCredential(
     actor: VerifiedAuthentication,
     credentialId: string,
   ): Promise<void> {
+    if (!this.verifiedAuthentications.has(actor)) {
+      throw new IdentitySecurityError(
+        "VERIFICATION_FAILED",
+        "Credential revocation requires verified authentication evidence issued by this relying party instance.",
+      );
+    }
     assertNonEmpty(actor.subjectId, "actor.subjectId");
     assertNonEmpty(credentialId, "credentialId");
     const credential = await this.identities.findCredential(credentialId);
