@@ -27,7 +27,7 @@ export interface ChallengeStore {
 export interface PasskeyCredential {
   id: string;
   subjectId: string;
-  publicKey: Uint8Array;
+  publicKey: WebAuthnCredential["publicKey"];
   counter: number;
   transports: WebAuthnTransport[];
   deviceType: "singleDevice" | "multiDevice";
