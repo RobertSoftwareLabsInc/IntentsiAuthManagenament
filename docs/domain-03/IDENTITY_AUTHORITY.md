@@ -23,7 +23,7 @@ IntentsiAuthManagement is the shared identity authority for PRSL-AI internal mod
 - User verification is required for registration and authentication.
 - Credential public keys and signature counters are stored as server-side metadata.
 - Credential mutations and their audit events must be committed atomically by the persistence adapter.
-- Credential revocation requires evidence issued by the same relying-party instance and is subject-bound.
+- Credential revocation requires unused, subject-bound authentication evidence issued by the same relying-party instance and no older than five minutes.
 - Authentication returns in-process verified evidence, not a session or access token.
 
 ## Persistence adapter contract
