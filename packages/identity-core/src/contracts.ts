@@ -67,6 +67,8 @@ export interface IdentityRepository {
 }
 
 export interface RegistrationOptionsInput {
+  rpName: string;
+  rpID: string;
   subjectId: string;
   userName: string;
   displayName: string;
