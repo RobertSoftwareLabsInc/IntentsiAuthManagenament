@@ -244,8 +244,9 @@ export class PostgresIdentityPersistence implements ChallengeStore, IdentityRepo
         `UPDATE identity_credentials
          SET counter = $3, last_used_at = $4
          WHERE credential_id = $1 AND counter = $2 AND status = 'active'
+           AND subject_id = $5
          RETURNING credential_id`,
-        [credentialId, expectedCounter, counter, new Date(lastUsedAt)],
+        [credentialId, expectedCounter, counter, new Date(lastUsedAt), event.subjectId],
       );
       if (result.rowCount !== 1) {
         throw new Error("Credential is missing, revoked, or its authenticator counter changed concurrently.");
