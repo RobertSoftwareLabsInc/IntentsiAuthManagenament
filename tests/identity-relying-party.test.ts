@@ -50,6 +50,7 @@ class MemoryIdentityRepository implements IdentityRepository {
 
   async updateCredentialCounter(
     credentialId: string,
+    _expectedCounter: number,
     counter: number,
     lastUsedAt: string,
     event: IdentityAuditEvent,
