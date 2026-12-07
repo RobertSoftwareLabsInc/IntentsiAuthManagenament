@@ -307,6 +307,7 @@ export class WebAuthnRelyingParty {
 
     await this.identities.updateCredentialCounter(
       credentialId,
+      credential.counter,
       result.newCounter,
       authenticatedAt,
       event,
