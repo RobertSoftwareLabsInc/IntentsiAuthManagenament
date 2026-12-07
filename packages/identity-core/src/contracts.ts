@@ -55,6 +55,7 @@ export interface IdentityRepository {
   registerCredential(credential: PasskeyCredential, event: IdentityAuditEvent): Promise<void>;
   updateCredentialCounter(
     credentialId: string,
+    expectedCounter: number,
     counter: number,
     lastUsedAt: string,
     event: IdentityAuditEvent,
