@@ -28,18 +28,24 @@ IntentsiAuthManagement is the shared identity authority for PRSL-AI internal mod
 
 ## Persistence adapter contract
 
-The challenge store's consume operation must atomically read and delete a ceremony. A database adapter must use a transaction or conditional delete to prevent concurrent replay.
+The PostgreSQL adapter implements both persistence ports using the existing `pg` dependency:
 
-Identity repository mutation methods must atomically persist the credential change and corresponding audit event. Production adapters must use database transactions and must not log challenge values, raw authenticator responses, private material, or session secrets.
+- `PostgresIdentityPersistence` implements `ChallengeStore` and `IdentityRepository`.
+- Challenge consumption is a single `DELETE ... RETURNING` statement. Concurrent consumers cannot both retrieve the same row.
+- Credential IDs are globally unique primary keys. Subject/status and audit lookup indexes support the relying-party access patterns.
+- Registration, authenticator counter updates, and revocation run as transactions; each credential mutation and its audit event commit or roll back together.
+- Authenticator counter updates use compare-and-swap against the previously verified counter and bind the update to the audited subject.
+- Audit metadata is scalar-only, rejects sensitive authentication-material field names, and is stored in an append-only table protected by a database trigger.
+- The migration is `migrations/0001_domain_03_identity_persistence.sql`. Apply it with the deployment's migration runner before constructing the adapter.
+- Construct the adapter with an application-managed `pg.Pool`; pool lifecycle and secret management remain the host application's responsibility.
 
-No PostgreSQL adapter or migration is included in this initial PR. The interfaces are dependency-injected so persistence can be added without changing relying-party policy.
+The adapter deliberately does not create sessions, tokens, authorization grants, or HTTP endpoints.
 
 ## Explicitly out of scope
 
 - HTTP routes or a protected orchestration endpoint.
 - Session or access-token issuance.
 - Authorization grants or capability evaluation.
-- Production PostgreSQL persistence and migrations.
 - Recovery workflows and multi-factor fallback.
 - Native iOS client integration.
 - Direct runtime integration with agent.passkey.iauth.
@@ -47,4 +53,4 @@ No PostgreSQL adapter or migration is included in this initial PR. The interface
 
 ## Verification boundary
 
-Unit tests use a fake WebAuthn engine to test relying-party orchestration, subject binding, challenge replay/expiry, user-verification enforcement, credential lifecycle, and audit calls. These tests do not replace cryptographic integration tests against real WebAuthn registration/assertion fixtures or browser/authenticator testing.
+Unit tests use a fake WebAuthn engine for relying-party orchestration and a mocked PostgreSQL pool/client for persistence transaction boundaries, challenge single-consumer behavior, counter compare-and-swap, and sensitive audit metadata rejection. These tests do not replace execution against a real PostgreSQL server, cryptographic integration tests against real WebAuthn registration/assertion fixtures, or browser/authenticator testing.
